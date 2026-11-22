@@ -140,6 +140,7 @@ public class InventoryService {
                 product.getUnit(),
                 product.getReorderLevel(),
                 product.getQuantityOnHand(),
+                product.getQuantityOnHand(),
                 product.getQuantityOnHand() <= product.getReorderLevel(),
                 product.isActive(),
                 product.getCreatedAt(),

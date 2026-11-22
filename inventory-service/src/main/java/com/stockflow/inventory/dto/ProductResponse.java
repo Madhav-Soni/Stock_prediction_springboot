@@ -10,6 +10,8 @@ public record ProductResponse(
         String unit,
         int reorderLevel,
         int quantityOnHand,
+        /** Same value as quantityOnHand; the React frontend reads this name. */
+        int quantity,
         boolean lowStock,
         boolean active,
         Instant createdAt,
