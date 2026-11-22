@@ -17,7 +17,13 @@ export const inventoryApi = {
   listProducts: (token) => request(BASE, requiredPath(PRODUCTS_PATH, 'product-list'), { token }),
   listMovements: (token, productId) => request(BASE, requiredPath(MOVEMENTS_PATH, 'movement-history').replace('{id}', encodeURIComponent(productId)), { token }),
   createProduct: (token, payload) => request(BASE, requiredPath(CREATE_PRODUCT_PATH, 'create-product'), { token, method: 'POST', body: payload }),
-  recordMovement: (token, payload) => request(BASE, requiredPath(STOCK_MOVEMENT_PATH, 'stock-movement'), { token, method: 'POST', body: payload })
+  recordMovement: (token, productId, payload) =>
+  request(
+    BASE,
+    requiredPath(STOCK_MOVEMENT_PATH, 'stock-movement')
+      .replace('{id}', encodeURIComponent(productId)),
+    { token, method: 'POST', body: payload }
+  )
 };
 
 export function normalizeProducts(payload) {
