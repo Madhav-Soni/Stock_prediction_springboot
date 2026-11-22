@@ -1,0 +1,35 @@
+server:
+  port: ${PREDICTION_SERVICE_PORT:8083}
+
+spring:
+  application:
+    name: prediction-service
+  autoconfigure:
+    exclude: org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+  jackson:
+    default-property-inclusion: non_null
+
+stockflow:
+  jwt:
+    # Must be the same Base64 key the auth service signs tokens with.
+    secret: ${JWT_SECRET:}
+  inventory:
+    base-url: ${INVENTORY_BASE_URL:http://localhost:8082}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  level:
+    com.stockflow.prediction.security: DEBUG
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

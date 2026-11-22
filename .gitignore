@@ -1,0 +1,23 @@
+# Environment variable files
+.env
+target/
+startup.log
+.DS_Store
+.idea/
+*.iml
+
+# Ignore all .env files in any subdirectory
+**/.env
+
+
+# Frontend environment files
+.env.local
+.env.production
+.env.development
+.env.*.local
+
+# Ignore these in subdirectories too
+**/.env.local
+**/.env.production
+**/.env.development
+**/.env.*.local
