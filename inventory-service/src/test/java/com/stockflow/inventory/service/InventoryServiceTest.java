@@ -11,6 +11,7 @@ import com.stockflow.inventory.exception.DuplicateSkuException;
 import com.stockflow.inventory.exception.StockConflictException;
 import com.stockflow.inventory.repository.ProductRepository;
 import com.stockflow.inventory.repository.StockMovementRepository;
+import com.stockflow.inventory.messaging.LowStockEventPublisher;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,7 @@ import static org.mockito.Mockito.when;
 class InventoryServiceTest {
     private ProductRepository productRepository;
     private StockMovementRepository movementRepository;
+    private LowStockEventPublisher eventPublisher;
     private InventoryService service;
     private Product product;
 
@@ -35,7 +37,8 @@ class InventoryServiceTest {
     void setUp() {
         productRepository = mock(ProductRepository.class);
         movementRepository = mock(StockMovementRepository.class);
-        service = new InventoryService(productRepository, movementRepository);
+        eventPublisher = mock(LowStockEventPublisher.class);
+        service = new InventoryService(productRepository, movementRepository, eventPublisher);
 
         product = new Product("SKU-1", "Widget", null, "pcs", 5);
         product.setQuantityOnHand(10);

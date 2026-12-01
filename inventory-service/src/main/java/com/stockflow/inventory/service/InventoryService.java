@@ -11,6 +11,8 @@ import com.stockflow.inventory.entity.Product;
 import com.stockflow.inventory.entity.StockMovement;
 import com.stockflow.inventory.exception.DuplicateSkuException;
 import com.stockflow.inventory.exception.StockConflictException;
+import com.stockflow.inventory.messaging.LowStockEvent;
+import com.stockflow.inventory.messaging.LowStockEventPublisher;
 import com.stockflow.inventory.repository.ProductRepository;
 import com.stockflow.inventory.repository.StockMovementRepository;
 import jakarta.persistence.EntityNotFoundException;
@@ -26,10 +28,14 @@ import java.util.Locale;
 public class InventoryService {
     private final ProductRepository productRepository;
     private final StockMovementRepository movementRepository;
+    private final LowStockEventPublisher eventPublisher;
 
-    public InventoryService(ProductRepository productRepository, StockMovementRepository movementRepository) {
+    public InventoryService(ProductRepository productRepository,
+                            StockMovementRepository movementRepository,
+                            LowStockEventPublisher eventPublisher) {
         this.productRepository = productRepository;
         this.movementRepository = movementRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -110,6 +116,20 @@ public class InventoryService {
         StockMovement movement = movementRepository.save(new StockMovement(
                 product, request.type(), quantity, (int) newQuantity,
                 blankToNull(request.reason()), username));
+
+        // Publish async low-stock event when an OUT movement drops stock to/below reorder level.
+        if (request.type() == MovementType.OUT && newQuantity <= product.getReorderLevel()) {
+            eventPublisher.publish(new LowStockEvent(
+                    product.getId(),
+                    product.getSku(),
+                    product.getName(),
+                    (int) newQuantity,
+                    product.getReorderLevel(),
+                    username,
+                    Instant.now()
+            ));
+        }
+
         return toMovementResponse(movement);
     }
 

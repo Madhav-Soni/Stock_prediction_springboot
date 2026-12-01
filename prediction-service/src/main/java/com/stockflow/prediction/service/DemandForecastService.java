@@ -120,7 +120,9 @@ public class DemandForecastService {
                 needsReorder,
                 suggested,
                 risk,
-                now);
+                now,
+                false,
+                null);
     }
 
     private static double round1(double value) {

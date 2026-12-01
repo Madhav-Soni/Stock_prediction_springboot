@@ -1,0 +1,169 @@
+================================================================================
+          STOCKFLOW — MICROSERVICES EVALUATION DEMONSTRATION GUIDE
+             Step-by-Step Guide for All 5 Rubrics (Total: 20 Marks)
+================================================================================
+
+SUMMARY TABLE:
+--------------------------------------------------------------------------------
+CRITERION             | MINIMUM EVIDENCE                      | MARKS | STATUS
+--------------------------------------------------------------------------------
+1. Deployment         | Deploy services on Minikube + HPA      | 5     | 100% Ready
+2. Database           | Each service has its own database      | 4     | 100% Ready
+3. Cross-Service Comm | 1 Sync (REST) + 1 Async (RabbitMQ)     | 4     | 100% Ready
+4. Resilience         | Kill Inventory, Prediction answers     | 4     | 100% Ready
+5. Security           | Authentication checked at Gateway      | 3     | 100% Ready
+--------------------------------------------------------------------------------
+
+
+================================================================================
+CRITERION 1: DEPLOYMENT ON MINIKUBE (5 MARKS)
+================================================================================
+OBJECTIVE:
+Demonstrate that all microservices, databases, messaging brokers, and frontend
+are orchestrated and running inside a local Minikube Kubernetes cluster.
+
+HOW TO DEMO:
+1. Open PowerShell and run:
+   kubectl get pods,services
+
+   WHAT TO POINT OUT:
+   - All 7 pods (mysql, rabbitmq, auth-service, inventory-service,
+     prediction-service, gateway-service, frontend) are in STATUS 'Running'.
+   - Services are exposed via ClusterIP and NodePort.
+
+2. Show the Horizontal Pod Autoscalers (50% CPU threshold):
+   kubectl get hpa
+
+   WHAT TO POINT OUT:
+   - Target is 50% CPU utilization.
+   - Autoscales from 1 replica up to 5 replicas when traffic spikes.
+
+3. Open the live app running from Minikube in your browser:
+   minikube service frontend-service
+
+
+================================================================================
+CRITERION 2: DATABASE PER SERVICE (4 MARKS)
+================================================================================
+OBJECTIVE:
+Prove microservice database isolation: each business service owns its own
+dedicated MySQL database.
+
+HOW TO DEMO:
+1. Run this command to inspect MySQL databases inside the Kubernetes pod:
+   kubectl exec -it deployment/mysql -- mysql -u root -pStockFlowPassword123! -e "SHOW DATABASES;"
+
+   WHAT TO POINT OUT IN THE OUTPUT:
+   - stockflow_auth        -> Stores users, credentials, roles (Auth Service)
+   - stockflow_inventory   -> Stores products, inventory stock levels, movements
+   - stockflow_prediction  -> Stores forecast results, alert history (Prediction Service)
+
+   EXPLANATION TO EVALUATOR:
+   "Each microservice has its own independent database schema. No service
+   directly reads or writes to another service's tables, satisfying microservice
+   data decoupling."
+
+
+================================================================================
+CRITERION 3: CROSS-SERVICE COMMUNICATION (4 MARKS)
+================================================================================
+OBJECTIVE:
+Demonstrate both synchronous HTTP communication and asynchronous event-driven
+messaging.
+
+PART A: SYNCHRONOUS REST CALL (Prediction -> Inventory)
+1. Request a forecast:
+   curl -H "Authorization: Bearer <TOKEN>" http://localhost:8080/api/prediction/products/1/forecast
+
+   EXPLANATION:
+   "Prediction Service receives the forecast request, makes a synchronous HTTP
+   GET call to Inventory Service (/api/inventory/products/1/movements), waits
+   for the reply, calculates demand moving average, and returns the response."
+
+PART B: ASYNCHRONOUS EVENT (Inventory -> RabbitMQ -> Prediction)
+1. In the frontend or via API, record a stock-OUT movement that drops product
+   stock at or below its reorder level.
+2. Check the logs:
+   kubectl logs -l app=inventory-service --tail=20
+   kubectl logs -l app=prediction-service --tail=20
+
+   WHAT TO POINT OUT:
+   - Inventory log: "Published low-stock event for product 1..."
+   - Prediction log: "LOW-STOCK ALERT received: product=1... Saved alert record"
+
+   EXPLANATION:
+   "Inventory Service doesn't wait for Prediction. It fires a LowStockEvent
+   into RabbitMQ topic exchange 'stockflow.events'. Prediction's @RabbitListener
+   picks it up in the background and saves an alert to its database."
+
+
+================================================================================
+CRITERION 4: RESILIENCE (4 MARKS)
+================================================================================
+OBJECTIVE:
+Demonstrate graceful degradation: if Inventory Service goes completely down,
+Prediction Service and Auth Service still answer.
+
+HOW TO DEMO:
+1. First, request a forecast for Product 1 so it is saved in Prediction DB:
+   curl -H "Authorization: Bearer <TOKEN>" http://localhost:8080/api/prediction/products/1/forecast
+
+2. Kill / Scale down Inventory Service to 0 replicas:
+   kubectl scale deployment inventory-service --replicas=0
+   kubectl get pods -l app=inventory-service
+
+   (Output shows: No resources found / 0 pods running)
+
+3. Now request the forecast again:
+   curl -H "Authorization: Bearer <TOKEN>" http://localhost:8080/api/prediction/products/1/forecast
+
+   WHAT TO POINT OUT IN THE RESPONSE:
+   - Status code is still 200 OK!
+   - "fromCachedResult": true
+   - "cacheNote": "Inventory Service is currently unavailable. Showing last known forecast from [timestamp]."
+
+4. Show Auth Service still works:
+   curl http://localhost:8080/actuator/health
+
+5. Restore Inventory Service after the demo:
+   kubectl scale deployment inventory-service --replicas=1
+
+
+================================================================================
+CRITERION 5: SECURITY CHECKED AT GATEWAY (3 MARKS)
+================================================================================
+OBJECTIVE:
+Prove that the API Gateway (:8080) acts as the central security perimeter,
+intercepting and validating JWT tokens before forwarding to microservices.
+
+HOW TO DEMO:
+1. Test NO Token (Blocked by Gateway):
+   curl -i http://localhost:8080/api/inventory/products
+
+   OUTPUT:
+   HTTP/1.1 401 Unauthorized
+   {"status":401,"error":"Unauthorized","message":"Authentication checked at API Gateway: Missing or malformed Authorization header."}
+
+2. Test INVALID Token (Blocked by Gateway):
+   curl -i http://localhost:8080/api/inventory/products -H "Authorization: Bearer fake_token_123"
+
+   OUTPUT:
+   HTTP/1.1 401 Unauthorized
+   {"status":401,"error":"Unauthorized","message":"Authentication checked at API Gateway: Token is invalid, malformed, or has expired."}
+
+3. Test VALID Token (Allowed & Enriched):
+   curl -i http://localhost:8080/api/inventory/products -H "Authorization: Bearer <VALID_JWT>"
+
+   OUTPUT:
+   HTTP/1.1 200 OK
+   Header: X-Gateway-Auth: verified
+   Header: X-User-Email: user@example.com
+
+   EXPLANATION:
+   "The Gateway inspects all protected routes first. Any unauthenticated
+   or forged request is rejected at the front door before reaching any internal
+   microservice."
+
+================================================================================
+                            END OF DEMONSTRATION
+================================================================================

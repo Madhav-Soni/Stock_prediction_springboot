@@ -42,6 +42,7 @@ The Auth Service issues JWT access tokens. Protected backend services validate t
 
 | Service | Folder | Local port | Responsibility | Current status |
 |---|---|---:|---|---|
+| Gateway | `gateway-service/` | `8080` | Central API Gateway, JWT verification, reverse proxy | Implemented |
 | Auth | `auth-service/` | `8081` | Registration, login, JWT, users, roles | Implemented |
 | Inventory | `inventory-service/` | `8082` | Products, stock movements, stock levels, low-stock listing | Implemented |
 | Prediction | `prediction-service/` | `8083` | Demand forecast and reorder recommendations | Implemented |

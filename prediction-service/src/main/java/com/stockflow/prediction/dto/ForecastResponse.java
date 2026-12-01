@@ -22,5 +22,8 @@ public record ForecastResponse(
         boolean needsReorder,
         int suggestedReorderQuantity,
         String stockoutRisk,
-        Instant generatedAt
+        Instant generatedAt,
+        // Resilience: true when Inventory Service was unreachable and a cached result was returned.
+        boolean fromCachedResult,
+        String cacheNote
 ) {}

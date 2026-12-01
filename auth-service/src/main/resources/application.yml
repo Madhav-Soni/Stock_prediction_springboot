@@ -1,5 +1,5 @@
 server:
-  port: ${AUTH_SERVICE_PORT:8081}
+  port: 8081
 
 spring:
   application:
